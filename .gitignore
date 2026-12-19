@@ -1,0 +1,17 @@
+# ---- 个人记忆数据：绝不入库 ----
+# data/ 下是真实的日记、照片、视频、音频（几十 MB 起），只保留目录说明模板
+data/*
+!data/说明.txt
+
+# ---- 临时 / 调试残留 ----
+.chrome/
+.chrome2/
+.edge/
+.tmp_*
+*.log
+*.tmp
+
+# ---- 系统垃圾 ----
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>脑链空间 · 性能基准</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070b14; color: #dbe6ff;
+               font: 14px/1.7 system-ui, "Microsoft YaHei", sans-serif; }
+  main { max-width: 620px; margin: 14vh auto; padding: 0 24px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 14px; }
+  ol { padding-left: 22px; margin: 0 0 22px; color: #a9bcdd; }
+  code { background: #101a2e; padding: 1px 6px; border-radius: 4px; color: #cfe0ff; }
+  a { color: #8ab4ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>正在打开性能基准…</h1>
+  <p>基准跑在<b>同一个页面</b>里（<code>index.html?perf=1</code>），不再套一层沙箱 iframe：
+     沙箱里 IndexedDB / localStorage 会直接抛 <code>SecurityError</code>，整条存储链路一断，
+     合成数据就出不来了。</p>
+  <p>基准页会关掉所有落盘（localStorage / IndexedDB / <code>/api/*</code> 全部 no-op），
+     合成负载只活在内存里，退出即消失，不会碰你的真实记忆。</p>
+  <ol>
+    <li>选负载档（默认 560px / 回廊 / 500 条 / 15 段视频 / 推近）</li>
+    <li>点「开始基准」→ 合成 → 预热 → 自动采 60 秒</li>
+    <li>报告出来点「复制报告」，贴回来</li>
+  </ol>
+  <p>没自动跳转就点<a id="go" href="index.html?perf=1">这里</a>。</p>
+</main>
+<script>
+  location.replace('index.html?perf=1');
+</script>
+</body>
+</html>

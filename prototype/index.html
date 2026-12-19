@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>脑链空间 · 记忆回廊（原型 v0.1）</title>
+<script src="perf-guard.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+
+<header id="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" fill="none" stroke-width="1.3">
+      <defs>
+        <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="#8fdcff"/><stop offset="1" stop-color="#c9a8ff"/>
+        </linearGradient>
+      </defs>
+      <g stroke="url(#bg1)">
+        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" opacity=".85"/>
+        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(60 16 16)" opacity=".7"/>
+        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(120 16 16)" opacity=".55"/>
+        <ellipse cx="16" cy="16" rx="3.1" ry="10.4" transform="rotate(18 16 16)" opacity=".35"/>
+      </g>
+      <circle cx="27.5" cy="16" r="1.7" fill="#9fdcff"/>
+      <circle cx="16" cy="5" r="1.2" fill="#d9b6ff" opacity=".8"/>
+    </svg>
+    <div>
+      <div class="name"><b>脑链空间</b></div>
+      <div class="sub">MEMORY CORRIDOR</div>
+    </div>
+  </div>
+  <div id="spacewrap">
+    <button id="spacebtn" type="button" title="当前记忆空间（Shift+1…9 快速切换）"><i id="space-dot"></i><span id="space-name">主线记忆</span><b>▾</b></button>
+    <div id="spacemenu" hidden>
+      <div class="sm-head">记忆空间 · <span id="space-total"></span></div>
+      <ul id="space-list"></ul>
+      <button id="space-new" type="button">＋ 新建记忆空间</button>
+    </div>
+  </div>
+  <div id="scene-switch" role="group" aria-label="空间形态">
+    <button data-scene="spiral" class="on" title="按年 / 季 / 月盘旋的螺旋记忆（快捷键 V）">螺旋记忆</button>
+    <button data-scene="depth" title="一条中轴 = 时间线，碎片按月成环散开（快捷键 V）">纵深碎片</button>
+    <button data-scene="graph" title="网络视图：年 → 季 → 月 连成一整张脑图（快捷键 B）">网络视图</button>
+    <button data-scene="sphere" title="记忆球体：全部记忆贴在一个透明球壳上，拖拽旋转、滚轮推进（快捷键 Q）">记忆球体</button>
+    <button data-scene="orbit" title="行星轨道：一年一个太阳系 —— 恒星是年份、行星是月份、绕行的卫星是这个月的卡片；点太阳换一年，[ ] 换年（4 键直达）">行星轨道</button>
+  </div>
+  <span id="storechip" title="原图存在这个浏览器里；启动本地服务后还会同时写进项目的 data/ 年/月/日 文件夹（点一下重连）">仅浏览器本地</span>
+  <button id="searchbtn" title="全局搜索：标题 / 正文 / 标签（/ 或 Ctrl+K）">⌕ 搜索</button>
+  <button id="linkbtn" title="连线模式：点两张卡连一条线（快捷键 L）">⛓</button>
+  <div id="morewrap">
+    <button id="morebtn" title="更多工具：批量导入 / 多选 / 记忆回收站 / 数据迁移 / 网络视图 / 往年今日 / 快捷键汇总">☰ 更多<b class="mb-arrow">▾</b></button>
+    <div id="moremenu" hidden>
+      <div class="sm-head">更多工具</div>
+      <button id="importbtn" title="一次挑很多张照片；归到哪一天，看新建面板里的「按拍摄时间 / 指定日期」开关">⇪ 批量导入<b>I</b></button>
+      <button id="multibtn" title="多选：点卡片勾选，再一起删掉">✓ 多选<b>X</b></button>
+      <button id="trashbtn" title="记忆回收站：删掉的卡片先躺在这里（Shift+Delete）">🗑 记忆回收站<span id="trashcount"></span><b>⇧Del</b></button>
+      <button id="monthwipebtn" title="删掉整月：把当前进到的这一个月里的卡片整批移入回收站（连点两次；单张还能一张张删）">🗓 删掉整月</button>
+      <button id="migbtn" title="数据搬迁：把整个空间（日记 + 图片 / 视频 / 音频原片）打包成 zip">📦 数据迁移<b>⇧P</b></button>
+      <button id="graphbtn" title="网络视图：年 → 季 → 月 连成一张脑图">❖ 网络视图<b>B</b></button>
+      <button id="todaybtn" title="往年今日：同月同日的历史记忆">📅 往年今日<i id="todaycount"></i><b>H</b></button>
+      <button id="keyhelpbtn" title="所有快捷键一览">⌨ 快捷键汇总<b>?</b></button>
+      <button id="perfbtn" title="性能基准：合成 500 条记忆跑一遍，量帧率与耗时（隔离页，不碰真实数据）">⏱ 性能基准</button>
+      <button id="auditbtn" title="数据体检：把 data/ 和 entry.json 对不上账的地方列出来（只读，不删任何东西）">🩺 数据体检</button>
+      <button id="reloadbtn" title="重新读回：把浏览器与 data/ 里的记忆再读一遍（画面空白 / 一直卡在「正在把记忆读回来…」时用）">↻ 重新读回<b>⇧R</b></button>
+      <button id="geobtn" title="地点轴：带 GPS 的照片按地点聚成站，连成一条走过的路线">🧭 地点轴<b>Y</b></button>
+      <button id="railbtn" title="主题轨道：一个标签一条轨，卡片按时间挂在轨道上（Z）">🏷 主题轨道<b>Z</b></button>
+      <input id="quick-file" type="file" accept="image/*,video/*" multiple hidden>
+    </div>
+  </div>
+  <div id="stats"></div>
+  <span id="verchip" title="脑链空间">v1.12.0</span>
+  <button id="newbtn" title="记一笔 / 导入照片（N）">＋ 记一笔</button>
+</header>
+
+    <!-- 快捷键汇总：顶栏「☰ 更多 → ⌨ 快捷键汇总」或按 ? 打开；内容由 42-topmenu.js 的 KEY_HELP 生成 -->
+    <div id="keyhelp" hidden>
+      <div class="kh-box">
+        <div class="kh-head">
+          <b>⌨ 快捷键汇总</b>
+          <span>点空白处或按 Esc 关闭</span>
+          <button id="keyhelp-x" type="button" title="关闭（Esc）">✕</button>
+        </div>
+        <div class="kh-body" id="keyhelp-body"></div>
+        <div class="kh-foot">鼠标：滚轮 = 前后纵深 · 左键长按拖动 = 平移 · 右键长按拖动 = 旋转 · 点卡片 = 打开</div>
+      </div>
+    </div>
+
+    <!-- 数据体检：只读报告。孤儿目录 / 坏 entry.json / 丢了文件 / 没记账的文件 / 只在浏览器里的条目 -->
+    <div id="audit" hidden>
+      <div class="kh-box au-box">
+        <div class="kh-head">
+          <b>🩺 数据体检</b>
+          <span id="audit-sub">只读 · 没改动任何文件</span>
+          <button id="audit-copy" type="button" title="把整份报告复制成纯文本">复制报告</button>
+          <button id="audit-x" type="button" title="关闭（Esc）">✕</button>
+        </div>
+        <div class="au-body" id="audit-body"></div>
+      </div>
+    </div>
+
+    <!-- 多选批量删除的操作条：进入多选才出现 -->
+    <div id="multibar" hidden>
+      <span id="mb-count"></span>
+      <button id="mb-all" type="button">全选本层</button>
+      <button id="mb-none" type="button" title="只清掉勾选，不删任何东西">取消选中</button>
+      <button id="mb-tag" type="button" title="给选中的这几张打上同一个标签（也能去掉）">🏷 打标签</button>
+      <span id="mb-tagrow" hidden>
+        <input id="mb-taginput" type="text" maxlength="24" placeholder="标签名，如 旅行">
+        <button id="mb-tagadd" type="button">加上</button>
+        <button id="mb-tagrm" type="button" title="从选中的卡片里去掉这个标签（卡片不删）">去掉</button>
+      </span>
+      <button id="mb-del" class="danger" type="button">删除选中</button>
+      <span id="mb-tip">删掉的东西会进记忆回收站，可以还原</span>
+    </div>
+
+    <!-- 连线模式：先点一张卡，再点另一张，两条记忆之间就长出一条光丝 -->
+    <div id="linkbar" hidden>
+      <span id="linkbar-txt"></span>
+      <button id="linkbar-cancel" type="button">取消（Esc）</button>
+    </div>
+
+    <!-- 回收站：删除是软删除，这里能还原；「彻底删 / 清空」才真的清掉图片和 data/ 里的文件 -->
+    <div id="trash" hidden>
+      <div class="tr-head">
+        <b>🗑 记忆回收站</b>
+        <span>删掉的记忆先放这里，图片和文件都还在</span>
+        <button id="trash-empty" type="button">彻底遗忘</button>
+        <button id="trash-close" type="button" title="关闭（Esc）">✕</button>
+      </div>
+      <ul id="trash-list"></ul>
+    </div>
+
+    <!-- 往年今日：把「同月同日」的历史记忆挑出来，点一条就跳回那一年 -->
+    <div id="today" hidden>
+      <div class="tr-head">
+        <b>📅 往年今日</b>
+        <span id="today-sub">同月同日的历史记忆</span>
+        <button id="today-close" type="button" title="关闭（Esc）">✕</button>
+      </div>
+      <ul id="today-list"></ul>
+    </div>
+
+    <!-- 数据搬迁：整个空间打成一个 zip（含原片），换机器时解压到 data/ 即可 -->
+    <div id="mig" hidden>
+      <div class="tr-head">
+        <b>📦 数据搬迁</b>
+        <span>打包整个空间，换机器不用重传</span>
+        <button id="mig-close" type="button" title="关闭（Esc）">✕</button>
+      </div>
+      <div class="mig-body">
+        <p id="mig-stat">正在数…</p>
+        <ol class="mig-steps">
+          <li>点「导出整包」——日记、图片、视频、音频原片都在里面。</li>
+          <li>把 zip 拷到新机器，连同项目文件夹一起。</li>
+          <li>解压到项目的 <code id="mig-path">data/</code> 下（保持 年/月/日/id 的层级）。</li>
+          <li>双击 <b>启动.bat</b>，在空间下拉里切到这个空间就行——缩略图会自己重新生成。</li>
+        </ol>
+        <div class="mig-act">
+          <button id="mig-go" type="button">⇩ 导出整包 zip</button>
+          <button id="mig-refresh" type="button" title="重新数一遍">↻</button>
+          <span id="mig-tip"></span>
+        </div>
+      </div>
+    </div>
+
+<aside id="timeline" class="panel">
+  <div class="tl-head">时 间 线</div>
+  <ul id="tl-list"></ul>
+</aside>
+
+<nav id="crumb" class="panel"></nav>
+
+<!-- 左下角工具区：上排是三种卡片形态，下排是回放与旋转开关。整体当一个 dock，
+     否则几个 fixed 元素会叠在同一个位置（回放按钮曾经正好压住「回廊 / 堆叠」）。 -->
+<div id="dock">
+  <div id="modes">
+    <button data-mode="corridor" class="on">回廊</button>
+    <button data-mode="pile">堆叠</button>
+    <button data-mode="scatter">散落</button>
+  </div>
+  <div id="dock-row">
+    <button id="replaybtn" title="按时间顺序一条条放过去，像翻相册（快捷键 P）">▶ 时间轴回放</button>
+    <button id="rotbtn" aria-pressed="false" title="把右键长按的旋转合并到左键长按（快捷键 R）">左键旋转 关</button>
+    <button id="depthcfg" aria-pressed="false" title="调整纵深碎片的间距/壳半径/卡片大小/壳曲率，以及远处照片的虚化程度（快捷键 G）">⚙ 画面参数</button>
+    <button id="spherecfg" aria-pressed="false" title="调整记忆球体：时间绕几圈 / 每块多大 / 卡片尺寸 / 自转 / 背面透明度（快捷键 F，只在球体视图里出现）">⚙ 球体参数</button>
+  </div>
+</div>
+
+<!-- 画面参数：上半是纵深视图"一团碎片"的排布（一团的"好看"跟张数绑死，80 张挤在
+     12 张用的壳里就又挤又空，所以这几个值必须能调）；下半是远景虚化，所有视图都生效。 -->
+<div id="dpane" role="group" aria-label="画面参数">
+  <div class="dp-head">画面参数<button id="dp-close" title="收起（G）">✕</button></div>
+  <div class="dp-sub">纵深碎片 · 一团怎么摊开</div>
+  <div class="dp-row">
+    <label for="dp-gap">前后间距</label>
+    <input id="dp-gap" type="range" min="0.4" max="3" step="0.05" value="1">
+    <b id="dp-gap-v">1.00×</b>
+  </div>
+  <div class="dp-row">
+    <label for="dp-rad">球壳半径</label>
+    <input id="dp-rad" type="range" min="0.5" max="2" step="0.05" value="0.75">
+    <b id="dp-rad-v">0.75×</b>
+  </div>
+  <div class="dp-row">
+    <label for="dp-size">卡片尺寸</label>
+    <input id="dp-size" type="range" min="0.6" max="1.8" step="0.05" value="1.25">
+    <b id="dp-size-v">1.25×</b>
+  </div>
+  <div class="dp-row">
+    <label for="dp-cur" title="0 = 正圆（最稳、最像球）；1 = 最扁的椭圆（照片摊得最开、遮挡最少）">壳曲率</label>
+    <input id="dp-cur" type="range" min="0" max="1" step="0.01" value="0.65">
+    <b id="dp-cur-v">0.65</b>
+  </div>
+  <div class="dp-act">
+    <button id="dp-fit">适应视口</button>
+    <button id="dp-reset">重置</button>
+  </div>
+  <div class="dp-sub">景深 · 远处的照片用低清档</div>
+  <div class="dp-row">
+    <label for="dp-blur" title="镜头离卡片多远开始改用 128px 低清档（画面看着就糊了）">低清档</label>
+    <input id="dp-blur" type="range" min="300" max="5000" step="50" value="1400">
+    <b id="dp-blur-v">1400</b>
+  </div>
+  <div class="dp-check"><label><input id="dp-blur-on" type="checkbox" checked> 远景改用低清档</label></div>
+  <div class="dp-sub">渲染精度 · 卡顿时调低</div>
+  <div class="dp-row">
+    <label for="dp-dpr" title="画布的物理像素上限（devicePixelRatio）：2× 清晰、1× 最省。掉帧时先降这里">精度</label>
+    <select id="dp-dpr">
+      <option value="2">2× 清晰</option>
+      <option value="1.5">1.5× 平衡</option>
+      <option value="1">1× 最省</option>
+    </select>
+    <b id="dp-dpr-v">2×</b>
+  </div>
+  <div class="dp-sub">随机漫游 · 一条看多久</div>
+  <div class="dp-row">
+    <label for="roam-dwell" title="每张记忆停留多久，然后自己翻下一条（漫游时也能在浮条上暂停）">停留</label>
+    <input id="roam-dwell" type="range" min="4" max="60" step="1" value="15">
+    <b id="roam-dwell-v">15s</b>
+  </div>
+  <div class="dp-sub">动态卡片 · 视窗里的视频自己播</div>
+  <div class="dp-check"><label title="只让视窗里、且离镜头够近的视频卡解码播放；其余继续显示海报帧">
+    <input id="vp-on" type="checkbox" checked> 视频封面自动播放</label></div>
+  <div class="dp-row">
+    <label for="vp-max" title="同时解码几段。默认 4 段就够热闹；调大很吃显卡，超过 8 段会提示">同时播放</label>
+    <input id="vp-max" type="range" min="2" max="64" step="1" value="4">
+    <b id="vp-max-v">4 段</b>
+  </div>
+  <div class="dp-check"><label title="远处的卡本来就糊着、只剩几十像素，给它开解码器纯属浪费">
+    <input id="vp-near" type="checkbox" checked> 只在近处播</label></div>
+  <div class="dp-row">
+    <label for="vp-loop" title="时长不超过这个的短片循环播，长的只播前几秒">循环阈值</label>
+    <input id="vp-loop" type="range" min="3" max="30" step="1" value="12">
+    <b id="vp-loop-v">12s</b>
+  </div>
+  <div class="dp-row">
+    <label for="vp-hold" title="长片播到第几秒就停住（卡还在视窗里就停在那一帧）">长片播前</label>
+    <input id="vp-hold" type="range" min="2" max="30" step="1" value="8">
+    <b id="vp-hold-v">8s</b>
+  </div>
+  <div class="dp-check"><label title="长片超过循环阈值时默认只播前几秒就停；打开这个就整段循环">
+    <input id="vp-relong" type="checkbox"> 长片播完自动重播</label></div>
+  <div class="dp-note" id="vp-note"></div>
+  <div class="dp-note" id="dp-note"></div>
+</div>
+
+<!-- 球体参数：这张图最容易"看着像一坨"的就是三件事 —— 月份太少球面空、
+     某月占七成内容挤成砖、卡太大糊成一片。所以三样都做成滑杆。 -->
+<div id="spane" role="group" aria-label="球体参数">
+  <div class="dp-head">球体参数<button id="sp-close" title="收起（F）">✕</button></div>
+  <div class="dp-sub">排布 · 时间怎么铺在球面上</div>
+  <div class="dp-row">
+    <label for="sp-turns" title="整条时间绕球几圈：1 = 一条经线上下走；8 = 密密的螺旋（月份挨得近）">绕圈</label>
+    <input id="sp-turns" type="range" min="1" max="8" step="0.1" value="4.2">
+    <b id="sp-turns-v">4.2</b>
+  </div>
+  <div class="dp-row">
+    <label for="sp-fill" title="每块球冠按「这一月占全部记忆几成」分配面积，这个值再乘一层：小 = 都缩成小团、球面空；大 = 摊开到相邻块挨着">块大小</label>
+    <input id="sp-fill" type="range" min="0.3" max="0.95" step="0.01" value="0.62">
+    <b id="sp-fill-v">0.62</b>
+  </div>
+  <div class="dp-row">
+    <label for="sp-size" title="卡片尺寸倍数；块里的卡本来就按「块多大÷几张」自动缩，这里只是整体再乘一层">卡片</label>
+    <input id="sp-size" type="range" min="0.6" max="1.8" step="0.05" value="1">
+    <b id="sp-size-v">1.00×</b>
+  </div>
+  <div class="dp-row">
+    <label for="sp-rad" title="球半径倍数：调大 = 卡更稀、球更空；调小 = 更密的一团">球大小</label>
+    <input id="sp-rad" type="range" min="0.7" max="1.6" step="0.05" value="1">
+    <b id="sp-rad-v">1.00×</b>
+  </div>
+  <div class="dp-sub">观感 · 动起来的样子</div>
+  <div class="dp-row">
+    <label for="sp-spin" title="闲置 2.2 秒后整球自转的角速度（一有操作就停）">自转</label>
+    <input id="sp-spin" type="range" min="0" max="0.2" step="0.005" value="0.055">
+    <b id="sp-spin-v">0.055</b>
+  </div>
+  <div class="dp-row">
+    <label for="sp-back" title="转到背面的卡片透明度：0.05 = 几乎看不见（像个实心球）；1 = 跟正面一样清楚（整球透明）">背面</label>
+    <input id="sp-back" type="range" min="0.05" max="1" step="0.01" value="0.3">
+    <b id="sp-back-v">0.30</b>
+  </div>
+  <div class="dp-act">
+    <button id="sp-fit">整球装进视口</button>
+    <button id="sp-reset">重置</button>
+  </div>
+  <div class="dp-note" id="sp-note"></div>
+</div>
+
+<div id="replay" role="group" aria-label="时间轴回放">
+  <button id="rp-dir" title="播放方向：时间流逝（从旧到新）/ 时间倒流（从新到旧），快捷键 T">流逝 ▸</button>
+  <button id="rp-mode" title="逐条：每条停一下；穿越：恒定速度沿中轴一直走，快捷键 M">逐条</button>
+  <button id="rp-speed" title="回放速度：1× / 2× / 4× / 8×（穿越时就是推进速度），快捷键 + / −">1×</button>
+  <button id="rp-prev" title="上一条（←）">‹</button>
+  <button id="rp-play" title="暂停 / 继续（空格）">❚❚</button>
+  <button id="rp-next" title="下一条（→）">›</button>
+  <div id="rp-track"><i id="rp-bar"></i></div>
+  <span id="rp-text">0 / 0</span>
+  <button id="rp-exit" title="退出回放（Esc）">✕</button>
+</div>
+
+<div id="hints">
+  <span><kbd>滚轮</kbd>纵深</span>
+  <span><kbd>左键拖拽</kbd>平移</span>
+  <span><kbd>右键拖拽</kbd>旋转</span>
+  <span><kbd>R</kbd>换到左键</span>
+  <span><kbd>V</kbd>换视图</span>
+  <span><kbd>P</kbd>回放</span>
+  <span><kbd>I</kbd>批量导入</span>
+  <span><kbd>↑↓</kbd>走一格</span>
+  <span><kbd>Esc</kbd>返回</span>
+</div>
+
+<aside id="detail" class="panel">
+  <button id="d-close">×</button>
+  <div class="d-tag" id="d-tag">图片</div>
+  <h2 id="d-title"></h2>
+  <div class="d-meta" id="d-meta"></div>
+  <div class="d-tags" id="d-tags"></div>
+  <div class="d-photo" id="d-photo"></div>
+  <!-- 音频备忘的播放条：波形当封面，这里只放传输控件 -->
+  <div class="d-audio" id="d-audio" hidden>
+    <button id="au-play" type="button" title="播放 / 暂停">▶</button>
+    <span class="au-t" id="au-time">0:00</span>
+    <i class="au-bar"><u id="au-pos"></u></i>
+    <span class="au-t" id="au-dur"></span>
+    <audio id="au-el" preload="metadata"></audio>
+  </div>
+  <div class="d-album" id="d-album"></div>
+  <p class="d-body" id="d-body"></p>
+  <!-- 这条记忆连出去的脑链：点一下跳到那张卡，× 断开 -->
+  <div class="d-links" id="d-links"></div>
+  <div class="d-nav">
+    <button id="d-prev">上一条</button>
+    <span id="d-idx"></span>
+    <button id="d-next">下一条</button>
+  </div>
+  <div class="d-tools">
+    <button id="d-edit" title="改这条记忆（E）">编 辑</button>
+    <button id="d-del" title="删掉这条（Delete）">删 除</button>
+    <button id="d-export" title="把这一条导出成一个小 zip（含原图，可单独保存）">导出这条</button>
+    <button id="d-img" title="下载这张卡里的原图">下载图片</button>
+  </div>
+</aside>
+
+<aside id="composer" class="panel" aria-label="记一笔">
+  <button id="c-close" title="关闭（Esc）">×</button>
+  <div class="c-head"><span id="c-mode">记一笔</span><em>照片可以直接拖进窗口</em></div>
+
+  <label class="c-field">
+    <span class="c-lab">什么时候</span>
+    <input id="c-date" type="date" min="1990-01-01">
+  </label>
+
+  <div class="c-field">
+    <span class="c-lab">算作</span>
+    <div id="c-type" class="seg" role="group" aria-label="类型">
+      <button data-type="diary" class="on">日记</button>
+      <button data-type="photo">图片</button>
+      <button data-type="event">事件</button>
+      <button data-type="note">便签</button>
+    </div>
+  </div>
+
+  <label class="c-field">
+    <span class="c-lab">标题</span>
+    <input id="c-title" type="text" maxlength="40" placeholder="给这段记忆起个名字（可留空）">
+  </label>
+
+  <label class="c-field">
+    <span class="c-lab">标签</span>
+    <input id="c-tags" type="text" maxlength="88" placeholder="空格或逗号分开，如：旅行 家人（最多 6 个）">
+  </label>
+
+  <label class="c-field">
+    <span class="c-lab">正文</span>
+    <textarea id="c-body" rows="4" placeholder="想记下什么？"></textarea>
+  </label>
+
+  <div class="c-field">
+    <span class="c-lab">照片</span>
+    <div id="c-drop">
+      <div id="c-thumbs"></div>
+      <button id="c-pick" type="button">＋ 选照片，或直接拖进窗口</button>
+      <input id="c-file" type="file" accept="image/*" multiple hidden>
+      <div class="c-audio-box">
+        <div class="c-audio-row">
+          <button id="c-apick" type="button" title="选一个音频文件（mp3 / m4a / wav / ogg）">♪ 加音频</button>
+          <button id="c-rec" type="button" title="用麦克风录一段备忘（再点一次结束）">● 录音</button>
+          <input id="c-afile" type="file" accept="audio/*" hidden>
+        </div>
+        <div class="c-audio-row2">
+          <button id="c-apick2" type="button" title="从电脑里挑一个已经录好的音频">从电脑选音频文件</button>
+        </div>
+        <div class="c-audio-hint">格式 mp3 / m4a / wav / ogg，单段 1 小时内<span id="c-recinfo" class="c-recinfo"></span></div>
+      </div>
+      <button id="c-quick" type="button" class="c-quick" title="挑一批照片；归到哪一天，看下面的开关">⚡ 批量导入照片</button>
+      <div id="c-imp-mode" role="group" aria-label="批量导入的归日方式">
+        <button type="button" id="c-imp-shot" class="on" title="读每张照片的拍摄时间（EXIF），各归各月">按拍摄时间</button>
+        <button type="button" id="c-imp-fix" title="所有照片都归到你选的这一天，不看拍摄时间">指定日期</button>
+      </div>
+      <input id="c-imp-date" type="date" hidden title="这批照片都记到这一天">
+    </div>
+  </div>
+
+  <div class="c-actions">
+    <button id="c-cancel">取消</button>
+    <button id="c-save" class="primary">记入 <b id="c-where">2026年11月</b></button>
+  </div>
+  <p class="c-note" id="c-note"><a id="c-export">导出备份（含原图）</a><a id="c-import">导入备份</a></p>
+  <input id="c-backup" type="file" accept="application/zip,.zip,application/json,.json" hidden>
+</aside>
+
+<div id="dropveil"><div>松手 · 照片会归到你选的那个月</div></div>
+
+<div id="viewer" role="dialog" aria-label="图片查看">
+  <div id="v-img"></div>
+  <video id="v-video" playsinline preload="auto"></video>
+  <!-- 音频备忘：波形图在 #v-img 里当唱片，声音走这支 <audio>（看不见，CSS 隐藏） -->
+  <audio id="v-audio" preload="metadata"></audio>
+  <div id="v-aprog" hidden><i><u id="v-aprog-bar"></u></i><b id="v-aprog-t"></b></div>
+  <button id="v-close" title="关闭（Esc）">×</button>
+  <button id="v-save" title="把当前这张的原图下载下来（原字节）">⤓</button>
+  <button id="v-prev" title="上一张（←）">‹</button>
+  <button id="v-next" title="下一张（→）">›</button>
+  <div id="v-count"></div>
+  <div id="v-strip"></div>
+  <div id="v-rate" role="group" aria-label="播放倍速"></div>
+  <div id="v-hud">
+    <span><kbd>滚轮</kbd>缩放</span>
+    <span><kbd>←</kbd><kbd>→</kbd>换一张</span>
+    <span><kbd>左键拖动</kbd>移动（弹簧阻尼，越界会荡回）</span>
+    <span class="v-hint-vid"><kbd>空格</kbd>播放/暂停</span>
+    <span class="v-hint-vid"><kbd>[</kbd><kbd>]</kbd>倍速</span>
+    <span><kbd>点图片外</kbd>/<kbd>Esc</kbd>退出</span>
+  </div>
+</div>
+
+<pre id="diag" hidden>diag</pre>
+<div id="toast"></div>
+
+<div id="intro" class="on">
+  <div class="intro-inner">
+    <svg class="mark" viewBox="0 0 32 32" fill="none" stroke-width="1.1">
+      <g stroke="url(#bg1)">
+        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" opacity=".85"/>
+        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(60 16 16)" opacity=".7"/>
+        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(120 16 16)" opacity=".55"/>
+        <ellipse cx="16" cy="16" rx="3.1" ry="10.4" transform="rotate(18 16 16)" opacity=".35"/>
+      </g>
+      <circle cx="27.5" cy="16" r="1.7" fill="#9fdcff"/>
+    </svg>
+    <h1>脑链空间</h1>
+    <p class="sub">记 忆 回 廊</p>
+    <p class="desc">
+      每一天的记忆是一张卡片，挂在它所属的月份上；<br>
+      十二个月串成一圈，一年一圈，向下螺旋堆叠；<br>
+      你可以走进去，也可以退出来看它整体的形状。
+    </p>
+    <button id="enter">进 入 记 忆 空 间</button>
+    <p class="tiny">交互原型 v0.1 · 演示数据 · 零依赖单页</p>
+  </div>
+</div>
+
+<script src="src/01-core.js"></script>
+<script src="src/02-store.js"></script>
+<script src="src/03-media.js"></script>
+<script src="src/04-imgcache.js"></script>
+<script src="src/05-idb.js"></script>
+<script src="src/06-disk.js"></script>
+<script src="src/07-layout.js"></script>
+<script src="src/08-camera.js"></script>
+<script src="src/09-draw.js"></script>
+<script src="src/10-transform.js"></script>
+<script src="src/11-cards.js"></script>
+<script src="src/12-depth.js"></script>
+<script src="src/13-input.js"></script>
+<script src="src/14-nav.js"></script>
+<script src="src/15-hud.js"></script>
+<script src="src/16-settings.js"></script>
+<script src="src/17-editor.js"></script>
+<script src="src/18-replay.js"></script>
+<script src="src/19-backup.js"></script>
+<script src="src/20-import.js"></script>
+<script src="src/21-impmode.js"></script>
+<script src="src/22-multisel.js"></script>
+  <script src="src/23-video.js"></script>
+  <script src="src/24-vplay.js"></script>
+  <script src="src/25-boot.js"></script>
+  <script src="src/26-space.js"></script>
+  <div id="search" hidden>
+  <div class="s-head">
+    <input id="s-input" type="search" autocomplete="off" placeholder="搜标题 / 正文 / 标签；写 #旅行 只找这个标签">
+    <button id="s-close" type="button" title="关闭（Esc）">×</button>
+  </div>
+  <div class="s-hint" id="s-hint"></div>
+  <ul id="s-list"></ul>
+</div>
+
+<div id="roam" hidden>
+  <span id="rm-info">随机漫游</span>
+  <button id="rm-pause" type="button" title="暂停 / 继续（空格）">暂停</button>
+  <button id="rm-next" type="button" title="下一条（→）">下一条</button>
+  <button id="rm-stop" type="button" title="结束漫游，回到正常浏览（Esc）">停止</button>
+  <button id="rm-close" type="button" title="退出（Esc）">×</button>
+</div>
+
+<script src="src/27-resident.js"></script>
+<script src="src/28-diag.js"></script>
+<script src="src/29-trash.js"></script>
+<script src="src/30-search.js"></script>
+<script src="src/31-roam.js"></script>
+<script src="src/32-dropdir.js"></script>
+<script src="src/33-audio.js"></script>
+<script src="src/34-migrate.js"></script>
+<script src="src/35-audioui.js"></script>
+<script src="src/36-cardmarks.js"></script>
+<script src="src/37-brainlink.js"></script>
+<script src="src/38-md.js"></script>
+<script src="src/39-graph.js"></script>
+<script src="src/40-today.js"></script>
+<script src="src/41-heat.js"></script>
+<script src="src/42-topmenu.js"></script>
+<script src="src/43-cardsprite.js"></script>
+<script src="src/44-perfbench.js"></script>
+<script src="src/45-audit.js"></script>
+<script src="src/46-geoaxis.js"></script>
+<script src="src/47-themerail.js"></script>
+<script src="src/48-sphere.js"></script>
+<script src="src/49-orbit.js"></script>
+<script src="src/50-galaxy.js"></script>
+<script src="src/51-orbitdraw.js"></script>
+</body>
+</html>
