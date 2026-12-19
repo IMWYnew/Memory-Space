@@ -15,3 +15,5 @@ data/*
 Thumbs.db
 desktop.ini
 .DS_Store
+.repo.txt
+.tmp_staged.txt
